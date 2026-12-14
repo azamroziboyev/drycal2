@@ -122,7 +122,7 @@ export const ProtocolExcelEditor: React.FC<ProtocolExcelEditorProps> = ({
     calDate: info.issueDate || '2025-04-29',
     orderNo: info.orderNumber || '№ 25-112-xxxxxx',
     customer: info.customerName || '-',
-    objectName: info.objectName || 'Сушильные шкаф (Quritish shkafi)',
+    objectName: info.objectName || 'Климатическая камера (Iqlim kamerasi)',
     model: info.objectType || 'RTOP-500Y',
     serialNo: info.serialNumber || '2333001557',
     rangeFrom: '0,0',

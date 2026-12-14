@@ -142,7 +142,7 @@ export const ChamberCube3D: React.FC<ChamberCube3DProps> = ({
       ctx.fillText('RTOP-500Y', 24, 42);
       ctx.fillStyle = '#94a3b8';
       ctx.font = '14px Arial, sans-serif';
-      ctx.fillText('QURITISH SHKAFI', 24, 68);
+      ctx.fillText('IQLIM KAMERASI', 24, 68);
 
       // Digital LED temperature display in center
       ctx.fillStyle = '#090d16';
@@ -985,7 +985,7 @@ export const ChamberCube3D: React.FC<ChamberCube3DProps> = ({
         <div className="flex items-center gap-2 min-w-0">
           <div className="w-2.5 h-2.5 rounded-full bg-emerald-500 shrink-0" />
           <span className="font-semibold text-xs sm:text-sm tracking-wide text-slate-800 dark:text-slate-100 truncate">
-            Quritish Shkafi 3D Modeli (9 Nuqta)
+            Iqlim Kamerasi 3D Modeli (9 Nuqta)
           </span>
           <span className="text-xs px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 font-mono whitespace-nowrap shrink-0">
             {enteredCount}/9 to'ldirildi

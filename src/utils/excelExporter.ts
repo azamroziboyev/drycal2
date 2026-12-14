@@ -222,7 +222,7 @@ export async function buildProtocolWorkbook(
   sheet.getCell('B12').alignment = { vertical: 'middle', wrapText: true };
 
   sheet.mergeCells('G12:V12');
-  sheet.getCell('G12').value = info.objectName || 'Сушильные шкаф (Quritish shkafi)';
+  sheet.getCell('G12').value = info.objectName || 'Климатическая камера (Iqlim kamerasi)';
   sheet.getCell('G12').font = { size: 9, bold: true, color: { argb: 'FF0070C0' } };
   sheet.getCell('G12').alignment = { vertical: 'middle' };
 
@@ -1056,7 +1056,7 @@ export async function exportCertificateToExcel(
   const issueDate = info.issueDate || '2025-04-29';
   const serialNo = info.serialNumber || '2333001557';
   const model = info.objectType || 'RTOP-500Y';
-  const itemNameRu = info.objectName || 'Сушильные шкаф (Quritish shkafi)';
+  const itemNameRu = info.objectName || 'Климатическая камера (Iqlim kamerasi)';
   const customer = info.customerName || '-';
   const performer = info.calibratedByUz || "G'aibnazarov Boburjon";
 

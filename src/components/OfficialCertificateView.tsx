@@ -283,7 +283,7 @@ export const OfficialCertificateView: React.FC<OfficialCertificateViewProps> = (
                   <div className="italic text-[10px]">Calibration item:</div>
                 </div>
                 <div className="col-span-8">
-                  <div className="font-bold">{info.objectName || 'Сушильные шкаф (Quritish shkafi)'}</div>
+                  <div className="font-bold">{info.objectName || 'Климатическая камера (Iqlim kamerasi)'}</div>
                   <div className="italic text-[10.5px] text-slate-800">Temperature chamber (Drying oven)</div>
                 </div>
               </div>

@@ -54,7 +54,7 @@ export const PointDataModal: React.FC<PointDataModalProps> = ({
     onUpdatePointRows(pointData.id, updated);
   };
 
-  // Handle Quritish shkafi (Col 2) change individually for a single row
+  // Handle Iqlim kamerasi (Col 2) change individually for a single row
   const handleIndChange = (rowIndex: number, val: string) => {
     const updated = pointData.rows.map((row, idx) => {
       if (idx === rowIndex) {
@@ -223,7 +223,7 @@ export const PointDataModal: React.FC<PointDataModalProps> = ({
                   1-ustun: Etalon ko'rsatkichi (T_std), °C
                 </th>
                 <th className="text-left pb-1 pl-2">
-                  2-ustun: Quritish shkafi (T_ind), °C
+                  2-ustun: Iqlim kamerasi (T_ind), °C
                 </th>
               </tr>
             </thead>
@@ -252,7 +252,7 @@ export const PointDataModal: React.FC<PointDataModalProps> = ({
                     </div>
                   </td>
 
-                  {/* Col 2: Quritish shkafi (Individual cell per row, just like Col 1) */}
+                  {/* Col 2: Iqlim kamerasi (Individual cell per row, just like Col 1) */}
                   <td className="pl-2">
                     <div className="relative">
                       <input

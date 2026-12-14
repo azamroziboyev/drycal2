@@ -3,7 +3,7 @@ export type ChamberPointId = string;
 export interface ChamberMeasurementRow {
   index: number;
   tStd: number | string; // Etalon ko'rsatkichi, °C
-  tInd: number | string; // Quritish shkafi ko'rsatkichi, °C
+  tInd: number | string; // Iqlim kamerasi ko'rsatkichi, °C
 }
 
 export interface ChamberPointData {

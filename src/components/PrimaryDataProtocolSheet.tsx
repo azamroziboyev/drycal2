@@ -123,7 +123,7 @@ export const PrimaryDataProtocolSheet: React.FC<PrimaryDataProtocolSheetProps> =
                 </td>
                 <td className="border border-black p-2 align-top" colSpan={3}>
                   <div className="font-bold text-[#0070C0] text-[12px]">
-                    {info.objectName || 'Сушильные шкаф (Quritish shkafi)'}
+                    {info.objectName || 'Климатическая камера (Iqlim kamerasi)'}
                   </div>
                   <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[10.5px]">
                     <span>
@@ -838,7 +838,7 @@ export const PrimaryDataProtocolSheet: React.FC<PrimaryDataProtocolSheetProps> =
           <div className="border border-black p-2 mb-4 text-[11px]">
             <div className="font-bold mb-1">Выводы :</div>
             <div className="text-[10px] text-slate-700 italic">
-              Quritish shkafi belgilangan harorat nuqtasida kalibrlandi va o‘lchash noaniqligi aniqlandi.
+              Iqlim kamerasi belgilangan harorat nuqtasida kalibrlandi va o‘lchash noaniqligi aniqlandi.
             </div>
           </div>
 

@@ -141,7 +141,7 @@ export const CalibrationForm: React.FC<CalibrationFormProps> = ({
                 <span>O‘zbekiston Milliy Metrologiya Instituti</span>
               </div>
               <h1 className="text-xl font-bold text-slate-900 dark:text-white mt-1">
-                Quritish Shkaflari Kalibrlash va Noaniqlik Tizimi
+                Iqlim Kameralari Kalibrlash va Noaniqlik Tizimi
               </h1>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                 EURAMET cg-20, DIN EN 60068-3-5, KU-10-2025 uslubiyoti bo‘yicha bosqichma-bosqich hisob-kitob
@@ -181,7 +181,7 @@ export const CalibrationForm: React.FC<CalibrationFormProps> = ({
                 type="text"
                 value={info.objectName}
                 onChange={(e) => setInfo((prev) => ({ ...prev, objectName: e.target.value }))}
-                placeholder="Masalan: Quritish shkafi / Камера температуры"
+                placeholder="Masalan: Iqlim kamerasi / Камера температуры"
                 className="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500 transition-colors"
               />
             </div>
@@ -340,7 +340,7 @@ export const CalibrationForm: React.FC<CalibrationFormProps> = ({
 
           <div className="p-3.5 bg-slate-50 dark:bg-slate-800/60 rounded-xl border border-slate-200/80 dark:border-slate-700/60">
             <span className="text-[11px] text-slate-500 dark:text-slate-400 block font-medium">
-              Quritish shkafi (T_ind)
+              Iqlim kamerasi (T_ind)
             </span>
             <span className="text-base font-bold font-mono text-slate-900 dark:text-white">
               {calculation.centerIndMean > 0
@@ -490,7 +490,7 @@ export const CalibrationForm: React.FC<CalibrationFormProps> = ({
                 <span>Noaniqlik byudjeti (10 ta komponent)</span>
               </h2>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                Quritish shkafi standart noaniqlik komponentlari, sezgirlik koeffitsientlari va yig‘indi dispersiya
+                Iqlim kamerasi standart noaniqlik komponentlari, sezgirlik koeffitsientlari va yig‘indi dispersiya
               </p>
             </div>
           </div>

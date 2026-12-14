@@ -15,7 +15,7 @@ export const OfficialCertificateExcelGrid: React.FC<OfficialCertificateExcelGrid
   const issueDate = info.issueDate || '2025-04-29';
   const serialNo = info.serialNumber || '2333001557';
   const model = info.objectType || 'RTOP-500Y';
-  const itemNameRu = info.objectName || 'Сушильные шкаф (Quritish shkafi)';
+  const itemNameRu = info.objectName || 'Климатическая камера (Iqlim kamerasi)';
   const customer = info.customerName || '-';
   const performer = info.calibratedByUz || "G'aibnazarov Boburjon";
 

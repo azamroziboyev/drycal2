@@ -435,7 +435,7 @@ export const SAMPLE_CALIBRATION_INFO: CalibrationItemInfo = {
   calibrationTime: '14:30',
   customerName: '-',
   customerAddress: 'Xorazm viloyati, Urganch shahri, Xonqa ko‘chasi, 107B',
-  objectName: 'Сушильные шкаф (Quritish shkafi)',
+  objectName: 'Климатическая камера (Iqlim kamerasi)',
   objectType: 'RTOP-500Y',
   serialNumber: '2333001557',
   resolution: 0.1,

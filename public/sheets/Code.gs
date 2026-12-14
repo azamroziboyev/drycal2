@@ -1,7 +1,7 @@
 /**
  * ============================================================================
  * GOOGLE APPS SCRIPT: GOOGLE SHEETS LOGIN & AUTHENTICATION XIZMATI
- * Loyiha: Quritish shkaflari kalibrlash tizimi (O'zMMI)
+ * Loyiha: Iqlim kameralari kalibrlash tizimi (O'zMMI)
  * ============================================================================
  * 
  * JADVAL TARKIBI (1-QATOR SARLAVHALAR):
@@ -147,7 +147,7 @@ function doGet(e) {
     if (action === 'ping') {
       return createJsonResponse({
         status: 'online',
-        service: 'Quritish shkaflari kalibrlash tizimi Auth API',
+        service: 'Iqlim kameralari kalibrlash tizimi Auth API',
         timestamp: new Date().toISOString()
       });
     }

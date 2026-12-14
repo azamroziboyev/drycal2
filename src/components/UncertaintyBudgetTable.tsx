@@ -27,7 +27,7 @@ export const UncertaintyBudgetTable: React.FC<UncertaintyBudgetTableProps> = ({
             </span>
           </div>
           <h3 className="text-base font-bold text-slate-900 dark:text-white mt-1">
-            Quritish Shkafi Noaniqlik Byudjeti (Бюджет неопределенности)
+            Iqlim Kamerasi Noaniqlik Byudjeti (Бюджет неопределенности)
           </h3>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
             KALIBRATSIYA METODIKASI (EURAMET cg-20, DIN EN 60068-3-5, KU-10-2025)

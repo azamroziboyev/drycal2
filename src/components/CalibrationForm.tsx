@@ -51,6 +51,7 @@ export const CalibrationForm: React.FC<CalibrationFormProps> = ({
   onGenerateCertificate,
   onOpenProtocolExcel,
 }) => {
+  const [calibrationScheme, setCalibrationScheme] = useState<'9' | '15' | '27'>('9');
   const [selectedPointId, setSelectedPointId] = useState<ChamberPointId | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
 
@@ -80,21 +81,29 @@ export const CalibrationForm: React.FC<CalibrationFormProps> = ({
   // Navigate between points in modal
   const handleNavigatePoint = (direction: 'prev' | 'next') => {
     if (!selectedPointId) return;
-    const currentIdx = CHAMBER_POINTS_CONFIG.findIndex((p) => p.id === selectedPointId);
+    const currentIdx = pointsData.findIndex((p) => p.id === selectedPointId);
     if (direction === 'prev' && currentIdx > 0) {
-      setSelectedPointId(CHAMBER_POINTS_CONFIG[currentIdx - 1].id);
-    } else if (direction === 'next' && currentIdx < CHAMBER_POINTS_CONFIG.length - 1) {
-      setSelectedPointId(CHAMBER_POINTS_CONFIG[currentIdx + 1].id);
+      setSelectedPointId(pointsData[currentIdx - 1].id);
+    } else if (direction === 'next' && currentIdx < pointsData.length - 1) {
+      setSelectedPointId(pointsData[currentIdx + 1].id);
     }
+  };
+
+  // Scheme change handler
+  const handleSchemeChange = (scheme: '9' | '15' | '27') => {
+    setCalibrationScheme(scheme);
+    setPointsData(createEmptyChamberPoints(scheme));
+    setSelectedPointId(null);
   };
 
   // Clear all points data
   const handleClearAll = () => {
-    setPointsData(createEmptyChamberPoints());
+    setPointsData(createEmptyChamberPoints(calibrationScheme));
   };
 
   // Load sample test data from bayonnoma
   const handleLoadSample = () => {
+    setCalibrationScheme('9');
     setPointsData(SAMPLE_CHAMBER_POINTS);
     setInfo(SAMPLE_CALIBRATION_INFO);
   };
@@ -248,18 +257,71 @@ export const CalibrationForm: React.FC<CalibrationFormProps> = ({
             <div>
               <h2 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
                 <Box className="w-4 h-4 text-blue-600" />
-                <span>3D Kub va 9 O‘lchash Nuqtalari</span>
+                <span>3D Kub va {pointsData.length} O‘lchash Nuqtalari</span>
               </h2>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                Kamera hajmidagi harorat taqsimotini o‘lchash (N1 — N9 nuqtalar)
+                Kamera hajmidagi harorat taqsimotini o‘lchash ({calibrationScheme === '9' ? '9 nuqtali schema' : calibrationScheme === '15' ? '15 nuqtali schema (3 tekislik × 5)' : '27 nuqtali schema (3×3×3 panjara)'})
               </p>
             </div>
           </div>
 
           <div className="flex items-center gap-2 text-xs font-mono font-semibold text-slate-600 dark:text-slate-400">
             <span className="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800">
-              {enteredCount} / 9 nuqta to‘ldirilgan
+              {enteredCount} / {pointsData.length} nuqta to‘ldirilgan
             </span>
+          </div>
+        </div>
+
+        {/* Schema Selector Tabs (9, 15, or 27 points) */}
+        <div className="bg-slate-50 dark:bg-slate-800/60 p-4 rounded-2xl border border-slate-200 dark:border-slate-700/60 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <span className="text-xs font-bold text-slate-800 dark:text-white block">
+              Kalibrlash sxemasini tanlang (DKD-R 5-7 / IEC 60068-3-5 / DIN 12880):
+            </span>
+            <span className="text-[11px] text-slate-500 dark:text-slate-400">
+              Kamera hajmi va standartga mos o‘lchash nuqtalari sonini tanlang
+            </span>
+          </div>
+
+          <div className="flex items-center gap-1.5 shrink-0 flex-wrap">
+            <button
+              type="button"
+              onClick={() => handleSchemeChange('9')}
+              className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition cursor-pointer flex items-center gap-1.5 ${
+                calibrationScheme === '9'
+                  ? 'bg-blue-600 text-white shadow-md shadow-blue-500/20'
+                  : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+              }`}
+            >
+              <CircleDot className="w-3.5 h-3.5" />
+              <span>9 Nuqta</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => handleSchemeChange('15')}
+              className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition cursor-pointer flex items-center gap-1.5 ${
+                calibrationScheme === '15'
+                  ? 'bg-blue-600 text-white shadow-md shadow-blue-500/20'
+                  : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+              }`}
+            >
+              <Layers className="w-3.5 h-3.5" />
+              <span>15 Nuqta</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => handleSchemeChange('27')}
+              className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition cursor-pointer flex items-center gap-1.5 ${
+                calibrationScheme === '27'
+                  ? 'bg-blue-600 text-white shadow-md shadow-blue-500/20'
+                  : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+              }`}
+            >
+              <Box className="w-3.5 h-3.5" />
+              <span>27 Nuqta</span>
+            </button>
           </div>
         </div>
 

@@ -1,8 +1,16 @@
 import React, { useEffect, useRef, useState, useCallback } from 'react';
 import * as THREE from 'three';
 import { ChamberPointId, ChamberPointData } from '../types';
-import { CHAMBER_POINTS_CONFIG } from '../utils/metrology';
-import { CheckCircle2, CircleAlert, Maximize2, DoorOpen, DoorClosed } from 'lucide-react';
+import { CheckCircle2, CircleAlert, Maximize2, DoorOpen, DoorClosed, RotateCw } from 'lucide-react';
+
+// Pre-allocated math helpers (zero GC inside animation / event loops)
+const _axisX = new THREE.Vector3(1, 0, 0);
+const _axisY = new THREE.Vector3(0, 1, 0);
+const _axisZ = new THREE.Vector3(0, 0, 1);
+const _deltaQuat = new THREE.Quaternion();
+const _syncEuler = new THREE.Euler(0, 0, 0, 'XYZ');
+const INITIAL_EULER = new THREE.Euler(0, -0.28, 0, 'XYZ');
+const INITIAL_QUATERNION = new THREE.Quaternion().setFromEuler(INITIAL_EULER);
 
 interface ChamberCube3DProps {
   pointsData: ChamberPointData[];
@@ -32,9 +40,22 @@ export const ChamberCube3D: React.FC<ChamberCube3DProps> = ({
   const [isDoorOpen, setIsDoorOpen] = useState(true);
   const isDoorOpenRef = useRef(true);
   const isDraggingRef = useRef(false);
+  const dragModeRef = useRef<'xy' | 'z'>('xy');
   const dragStartPositionRef = useRef({ x: 0, y: 0 });
   const previousMousePositionRef = useRef({ x: 0, y: 0 });
+  const previousPinchAngleRef = useRef<number | null>(null);
   const rotationGroupRef = useRef<THREE.Group | null>(null);
+  const targetQuaternionRef = useRef<THREE.Quaternion>(INITIAL_QUATERNION.clone());
+  const objectEulerRef = useRef<THREE.Euler>(INITIAL_EULER.clone());
+  const angularVelocityRef = useRef<{ x: number; y: number; z: number }>({ x: 0, y: 0, z: 0 });
+
+  // Refs for zero-rerender X, Y, Z slider & angle readout sync
+  const sliderXRef = useRef<HTMLInputElement>(null);
+  const sliderYRef = useRef<HTMLInputElement>(null);
+  const sliderZRef = useRef<HTMLInputElement>(null);
+  const labelXRef = useRef<HTMLSpanElement>(null);
+  const labelYRef = useRef<HTMLSpanElement>(null);
+  const labelZRef = useRef<HTMLSpanElement>(null);
 
   // Dark mode detection and listener
   const [isDarkMode, setIsDarkMode] = useState<boolean>(() => {
@@ -198,20 +219,23 @@ export const ChamberCube3D: React.FC<ChamberCube3DProps> = ({
     container.appendChild(renderer.domElement);
 
     // 4. Lights
-    const ambientLight = new THREE.AmbientLight(0xffffff, 0.95);
+    const ambientLight = new THREE.AmbientLight(0xffffff, 0.85);
     scene.add(ambientLight);
 
-    const dirLight1 = new THREE.DirectionalLight(0xffffff, 1.15);
+    const hemiLight = new THREE.HemisphereLight(0xffffff, 0x94a3b8, 0.45);
+    scene.add(hemiLight);
+
+    const dirLight1 = new THREE.DirectionalLight(0xffffff, 1.1);
     dirLight1.position.set(6, 10, 8);
     scene.add(dirLight1);
 
-    const dirLight2 = new THREE.DirectionalLight(0x93c5fd, 0.55);
-    dirLight2.position.set(-6, -4, -6);
+    const dirLight2 = new THREE.DirectionalLight(0x93c5fd, 0.6);
+    dirLight2.position.set(-6, -6, -6);
     scene.add(dirLight2);
 
-    // 5. Root rotation group (stationary by default; rotates ONLY around vertical axis via mouse drag)
+    // 5. Root rotation group (supports smooth 3-axis X, Y, Z quaternion rotation)
     const rotGroup = new THREE.Group();
-    rotGroup.rotation.set(0, -0.28, 0);
+    rotGroup.quaternion.copy(targetQuaternionRef.current);
     scene.add(rotGroup);
     rotationGroupRef.current = rotGroup;
 
@@ -488,70 +512,67 @@ export const ChamberCube3D: React.FC<ChamberCube3DProps> = ({
     diagLines.computeLineDistances();
     cubeGroup.add(diagLines);
 
-    // 7. Measurement points (Spheres + Labels)
+    // 7. Measurement points Group
     const pointsGroup = new THREE.Group();
     rotGroup.add(pointsGroup);
     pointsGroupRef.current = pointsGroup;
 
-    sphereMeshesRef.current.clear();
-    haloMeshesRef.current.clear();
-    spriteMaterialsRef.current.clear();
-
-    CHAMBER_POINTS_CONFIG.forEach((pt) => {
-      const isCenter = pt.isCenter;
-
-      // Sphere geometry
-      const radius = isCenter ? 0.22 : 0.17;
-      const sphereGeo = new THREE.SphereGeometry(radius, 32, 32);
-
-      const sphereMat = new THREE.MeshStandardMaterial({
-        color: 0x64748b,
-        emissive: 0x1e293b,
-        roughness: 0.3,
-        metalness: 0.3,
-      });
-
-      const sphere = new THREE.Mesh(sphereGeo, sphereMat);
-      sphere.position.set(...pt.coord);
-      sphere.userData = { id: pt.id, name: pt.nameUz, isCenter };
-      pointsGroup.add(sphere);
-      sphereMeshesRef.current.set(pt.id, sphere);
-
-      // Outer Selection / Entered Halo
-      const haloGeo = new THREE.RingGeometry(radius * 1.25, radius * 1.55, 32);
-      const haloMat = new THREE.MeshBasicMaterial({
-        color: 0x64748b,
-        side: THREE.DoubleSide,
-        transparent: true,
-        opacity: 0.35,
-      });
-      const halo = new THREE.Mesh(haloGeo, haloMat);
-      halo.position.set(...pt.coord);
-      halo.lookAt(camera.position);
-      pointsGroup.add(halo);
-      haloMeshesRef.current.set(pt.id, halo);
-
-      // Text Sprite Label
-      const labelText = pt.id + (isCenter ? ' (M)' : '');
-      const texture = createLabelTexture(labelText, false, false);
-      const spriteMat = new THREE.SpriteMaterial({ map: texture, transparent: true });
-      const sprite = new THREE.Sprite(spriteMat);
-      sprite.position.set(pt.coord[0], pt.coord[1] + (isCenter ? 0.38 : 0.32), pt.coord[2]);
-      sprite.scale.set(0.65, 0.32, 1);
-      pointsGroup.add(sprite);
-      spriteMaterialsRef.current.set(pt.id, spriteMat);
-    });
-
-    // 8. Animation loop (NO automatic rotation — cube only rotates when dragged by mouse)
+    // 8. Animation loop (smooth damped 3-axis quaternion rotation + door animation)
     let animationFrameId: number;
+    let lastTime = performance.now();
 
     const animate = () => {
       animationFrameId = requestAnimationFrame(animate);
+      const now = performance.now();
+      const dt = Math.min((now - lastTime) / 1000, 0.05);
+      lastTime = now;
+
+      // Apply inertial glide around object X, Y, Z axes after drag release
+      const vel = angularVelocityRef.current;
+      if (!isDraggingRef.current && (Math.abs(vel.x) > 0.0001 || Math.abs(vel.y) > 0.0001 || Math.abs(vel.z) > 0.0001)) {
+        if (Math.abs(vel.y) > 0.0001) {
+          _deltaQuat.setFromAxisAngle(_axisY, vel.y);
+          targetQuaternionRef.current.premultiply(_deltaQuat);
+        }
+        if (Math.abs(vel.x) > 0.0001) {
+          _deltaQuat.setFromAxisAngle(_axisX, vel.x);
+          targetQuaternionRef.current.premultiply(_deltaQuat);
+        }
+        if (Math.abs(vel.z) > 0.0001) {
+          _deltaQuat.setFromAxisAngle(_axisZ, vel.z);
+          targetQuaternionRef.current.premultiply(_deltaQuat);
+        }
+        targetQuaternionRef.current.normalize();
+        objectEulerRef.current.setFromQuaternion(targetQuaternionRef.current, 'XYZ');
+
+        // Keep slider DOM elements synced during inertial glide
+        const degX = Math.round(THREE.MathUtils.radToDeg(objectEulerRef.current.x));
+        const degY = Math.round(THREE.MathUtils.radToDeg(objectEulerRef.current.y));
+        const degZ = Math.round(THREE.MathUtils.radToDeg(objectEulerRef.current.z));
+        if (sliderXRef.current) sliderXRef.current.value = String(degX);
+        if (sliderYRef.current) sliderYRef.current.value = String(degY);
+        if (sliderZRef.current) sliderZRef.current.value = String(degZ);
+        if (labelXRef.current) labelXRef.current.textContent = `${degX}°`;
+        if (labelYRef.current) labelYRef.current.textContent = `${degY}°`;
+        if (labelZRef.current) labelZRef.current.textContent = `${degZ}°`;
+
+        const decay = Math.exp(-8 * dt);
+        vel.x *= decay;
+        vel.y *= decay;
+        vel.z *= decay;
+      }
+
+      // Smoothly slerp cube rotation toward target quaternion
+      if (rotationGroupRef.current) {
+        const slerpFactor = 1 - Math.exp(-16 * dt);
+        rotationGroupRef.current.quaternion.slerp(targetQuaternionRef.current, slerpFactor);
+        rotationGroupRef.current.updateMatrixWorld(true);
+      }
 
       // Smoothly animate front door angle when toggled open/closed
       if (doorPivotRef.current) {
         const targetDoorAngle = isDoorOpenRef.current ? -0.62 : 0;
-        doorPivotRef.current.rotation.y += (targetDoorAngle - doorPivotRef.current.rotation.y) * 0.15;
+        doorPivotRef.current.rotation.y += (targetDoorAngle - doorPivotRef.current.rotation.y) * Math.min(1, 10 * dt);
       }
 
       // Halos should always billboard face camera
@@ -625,7 +646,7 @@ export const ChamberCube3D: React.FC<ChamberCube3DProps> = ({
     });
 
     spriteMaterialsRef.current.forEach((spriteMat, id) => {
-      const pt = CHAMBER_POINTS_CONFIG.find((p) => p.id === id);
+      const pt = pointsData.find((p) => p.id === id);
       if (!pt) return;
       const entered = isPointEntered(id);
       const isSelected = selectedPointId === id;
@@ -645,9 +666,131 @@ export const ChamberCube3D: React.FC<ChamberCube3DProps> = ({
     rendererRef.current.setClearColor(bgColor, 1);
   }, [isDarkMode]);
 
-  // Mouse Drag Rotation & Raycasting for Point Click
+  // Re-create measurement points whenever pointsData changes (9, 15, or 27 points scheme)
+  useEffect(() => {
+    const pointsGroup = pointsGroupRef.current;
+    const camera = cameraRef.current;
+    if (!pointsGroup || !camera) return;
+
+    while (pointsGroup.children.length > 0) {
+      const obj = pointsGroup.children[0];
+      pointsGroup.remove(obj);
+    }
+
+    sphereMeshesRef.current.clear();
+    haloMeshesRef.current.clear();
+    spriteMaterialsRef.current.clear();
+
+    pointsData.forEach((pt) => {
+      const isCenter = pt.isCenter;
+      const radius = isCenter ? 0.22 : 0.17;
+      const sphereGeo = new THREE.SphereGeometry(radius, 32, 32);
+
+      const sphereMat = new THREE.MeshStandardMaterial({
+        color: 0x64748b,
+        emissive: 0x1e293b,
+        roughness: 0.3,
+        metalness: 0.3,
+      });
+
+      const sphere = new THREE.Mesh(sphereGeo, sphereMat);
+      sphere.position.set(...pt.coord);
+      sphere.userData = { id: pt.id, name: pt.nameUz, isCenter };
+      pointsGroup.add(sphere);
+      sphereMeshesRef.current.set(pt.id, sphere);
+
+      const haloGeo = new THREE.RingGeometry(radius * 1.25, radius * 1.55, 32);
+      const haloMat = new THREE.MeshBasicMaterial({
+        color: 0x64748b,
+        side: THREE.DoubleSide,
+        transparent: true,
+        opacity: 0.35,
+      });
+      const halo = new THREE.Mesh(haloGeo, haloMat);
+      halo.position.set(...pt.coord);
+      halo.lookAt(camera.position);
+      pointsGroup.add(halo);
+      haloMeshesRef.current.set(pt.id, halo);
+
+      const labelText = pt.id + (isCenter ? ' (M)' : '');
+      const texture = createLabelTexture(labelText, false, false);
+      const spriteMat = new THREE.SpriteMaterial({ map: texture, transparent: true });
+      const sprite = new THREE.Sprite(spriteMat);
+      const isTopPoint = pt.coord[1] > 0.1;
+      const labelOffsetY = isCenter ? 0.38 : isTopPoint ? -0.32 : 0.32;
+      sprite.position.set(pt.coord[0], pt.coord[1] + labelOffsetY, pt.coord[2]);
+      sprite.scale.set(0.65, 0.32, 1);
+      pointsGroup.add(sprite);
+      spriteMaterialsRef.current.set(pt.id, spriteMat);
+    });
+  }, [pointsData, createLabelTexture]);
+
+  // Sync X, Y, Z slider inputs & labels directly without triggering React re-renders
+  const syncAxisSlidersFromQuat = useCallback(() => {
+    _syncEuler.setFromQuaternion(targetQuaternionRef.current, 'XYZ');
+    objectEulerRef.current.copy(_syncEuler);
+
+    const degX = Math.round(THREE.MathUtils.radToDeg(_syncEuler.x));
+    const degY = Math.round(THREE.MathUtils.radToDeg(_syncEuler.y));
+    const degZ = Math.round(THREE.MathUtils.radToDeg(_syncEuler.z));
+
+    if (sliderXRef.current) sliderXRef.current.value = String(degX);
+    if (sliderYRef.current) sliderYRef.current.value = String(degY);
+    if (sliderZRef.current) sliderZRef.current.value = String(degZ);
+    if (labelXRef.current) labelXRef.current.textContent = `${degX}°`;
+    if (labelYRef.current) labelYRef.current.textContent = `${degY}°`;
+    if (labelZRef.current) labelZRef.current.textContent = `${degZ}°`;
+  }, []);
+
+  // Rotate the object directly around scene/object X, Y, Z axes (camera stays completely fixed)
+  const applyObjectAxisRotation = useCallback(
+    (deltaX: number, deltaY: number, isZAxis: boolean) => {
+      const speed = 0.011;
+      if (isZAxis) {
+        const zAngle = -deltaX * speed;
+        _deltaQuat.setFromAxisAngle(_axisZ, zAngle);
+        targetQuaternionRef.current.premultiply(_deltaQuat).normalize();
+        angularVelocityRef.current = { x: 0, y: 0, z: zAngle * 0.35 };
+      } else {
+        const yAngle = deltaX * speed;
+        const xAngle = deltaY * speed;
+        if (Math.abs(yAngle) > 0) {
+          _deltaQuat.setFromAxisAngle(_axisY, yAngle);
+          targetQuaternionRef.current.premultiply(_deltaQuat);
+        }
+        if (Math.abs(xAngle) > 0) {
+          _deltaQuat.setFromAxisAngle(_axisX, xAngle);
+          targetQuaternionRef.current.premultiply(_deltaQuat);
+        }
+        targetQuaternionRef.current.normalize();
+        angularVelocityRef.current = {
+          x: xAngle * 0.35,
+          y: yAngle * 0.35,
+          z: 0,
+        };
+      }
+      syncAxisSlidersFromQuat();
+    },
+    [syncAxisSlidersFromQuat]
+  );
+
+  // Set explicit X, Y, or Z angle from sliders
+  const handleAxisSliderChange = (axis: 'x' | 'y' | 'z', degrees: number) => {
+    angularVelocityRef.current = { x: 0, y: 0, z: 0 };
+    const rad = THREE.MathUtils.degToRad(degrees);
+    objectEulerRef.current[axis] = rad;
+    targetQuaternionRef.current.setFromEuler(objectEulerRef.current).normalize();
+
+    if (axis === 'x' && labelXRef.current) labelXRef.current.textContent = `${degrees}°`;
+    if (axis === 'y' && labelYRef.current) labelYRef.current.textContent = `${degrees}°`;
+    if (axis === 'z' && labelZRef.current) labelZRef.current.textContent = `${degrees}°`;
+  };
+
+  // Mouse Drag Rotation (rotates the object itself around X, Y, and Z axes) & Raycasting for Point Click
   const handleMouseDown = (e: React.MouseEvent<HTMLDivElement>) => {
     isDraggingRef.current = true;
+    dragModeRef.current = e.button === 2 || e.shiftKey || e.ctrlKey || e.altKey ? 'z' : 'xy';
+    angularVelocityRef.current = { x: 0, y: 0, z: 0 };
     dragStartPositionRef.current = { x: e.clientX, y: e.clientY };
     previousMousePositionRef.current = { x: e.clientX, y: e.clientY };
   };
@@ -658,12 +801,10 @@ export const ChamberCube3D: React.FC<ChamberCube3DProps> = ({
 
     if (isDraggingRef.current) {
       const deltaX = e.clientX - previousMousePositionRef.current.x;
+      const deltaY = e.clientY - previousMousePositionRef.current.y;
+      const isZAxis = dragModeRef.current === 'z' || e.shiftKey || (e.buttons & 2) !== 0;
 
-      if (rotationGroupRef.current) {
-        rotationGroupRef.current.rotation.y += deltaX * 0.012;
-        rotationGroupRef.current.rotation.x = 0;
-        rotationGroupRef.current.rotation.z = 0;
-      }
+      applyObjectAxisRotation(deltaX, deltaY, isZAxis);
 
       previousMousePositionRef.current = { x: e.clientX, y: e.clientY };
       return;
@@ -697,11 +838,11 @@ export const ChamberCube3D: React.FC<ChamberCube3DProps> = ({
       return;
     }
 
-    // If it was just a click (not a drag), trigger point selection
+    // If it was just a left-click (not a drag), trigger point selection
     const dx = Math.abs(e.clientX - dragStartPositionRef.current.x);
     const dy = Math.abs(e.clientY - dragStartPositionRef.current.y);
 
-    if (dx < 6 && dy < 6) {
+    if (e.button === 0 && dx < 6 && dy < 6) {
       const rect = container.getBoundingClientRect();
       const x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
       const y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
@@ -721,69 +862,109 @@ export const ChamberCube3D: React.FC<ChamberCube3DProps> = ({
     isDraggingRef.current = false;
   };
 
-  // Mobile Touch Gestures (Single finger horizontal rotation & tap selection)
+  // Mobile Touch Gestures (1-finger X/Y object rotation, 2-finger Z-axis twist & tap selection)
   const handleTouchStart = (e: React.TouchEvent<HTMLDivElement>) => {
+    angularVelocityRef.current = { x: 0, y: 0, z: 0 };
     if (e.touches.length === 1) {
       const touch = e.touches[0];
       isDraggingRef.current = true;
+      dragModeRef.current = 'xy';
+      previousPinchAngleRef.current = null;
       dragStartPositionRef.current = { x: touch.clientX, y: touch.clientY };
       previousMousePositionRef.current = { x: touch.clientX, y: touch.clientY };
+    } else if (e.touches.length === 2) {
+      isDraggingRef.current = true;
+      dragModeRef.current = 'z';
+      const dx = e.touches[1].clientX - e.touches[0].clientX;
+      const dy = e.touches[1].clientY - e.touches[0].clientY;
+      previousPinchAngleRef.current = Math.atan2(dy, dx);
     }
   };
 
   const handleTouchMove = (e: React.TouchEvent<HTMLDivElement>) => {
-    if (!isDraggingRef.current || e.touches.length !== 1) return;
-    const touch = e.touches[0];
-    const deltaX = touch.clientX - previousMousePositionRef.current.x;
+    if (!isDraggingRef.current) return;
 
-    if (rotationGroupRef.current) {
-      rotationGroupRef.current.rotation.y += deltaX * 0.012;
-      rotationGroupRef.current.rotation.x = 0;
-      rotationGroupRef.current.rotation.z = 0;
+    if (e.touches.length === 1 && dragModeRef.current === 'xy') {
+      const touch = e.touches[0];
+      const deltaX = touch.clientX - previousMousePositionRef.current.x;
+      const deltaY = touch.clientY - previousMousePositionRef.current.y;
+
+      applyObjectAxisRotation(deltaX, deltaY, false);
+
+      previousMousePositionRef.current = { x: touch.clientX, y: touch.clientY };
+    } else if (e.touches.length === 2 && previousPinchAngleRef.current !== null) {
+      const dx = e.touches[1].clientX - e.touches[0].clientX;
+      const dy = e.touches[1].clientY - e.touches[0].clientY;
+      const currentAngle = Math.atan2(dy, dx);
+      let deltaAngle = currentAngle - previousPinchAngleRef.current;
+
+      while (deltaAngle > Math.PI) deltaAngle -= Math.PI * 2;
+      while (deltaAngle < -Math.PI) deltaAngle += Math.PI * 2;
+
+      _deltaQuat.setFromAxisAngle(_axisZ, -deltaAngle);
+      targetQuaternionRef.current.premultiply(_deltaQuat).normalize();
+      angularVelocityRef.current = { x: 0, y: 0, z: -deltaAngle * 0.3 };
+      syncAxisSlidersFromQuat();
+
+      previousPinchAngleRef.current = currentAngle;
     }
-
-    previousMousePositionRef.current = { x: touch.clientX, y: touch.clientY };
   };
 
   const handleTouchEnd = (e: React.TouchEvent<HTMLDivElement>) => {
     const container = mountRef.current;
     if (!container || !cameraRef.current) {
       isDraggingRef.current = false;
+      previousPinchAngleRef.current = null;
       return;
     }
 
-    // Tap detection on mobile touch screen
-    const touch = e.changedTouches[0];
-    if (touch) {
-      const dx = Math.abs(touch.clientX - dragStartPositionRef.current.x);
-      const dy = Math.abs(touch.clientY - dragStartPositionRef.current.y);
+    // Tap detection on mobile touch screen (only when 1-finger tap)
+    if (e.touches.length === 0 && dragModeRef.current === 'xy') {
+      const touch = e.changedTouches[0];
+      if (touch) {
+        const dx = Math.abs(touch.clientX - dragStartPositionRef.current.x);
+        const dy = Math.abs(touch.clientY - dragStartPositionRef.current.y);
 
-      if (dx < 12 && dy < 12) {
-        const rect = container.getBoundingClientRect();
-        const x = ((touch.clientX - rect.left) / rect.width) * 2 - 1;
-        const y = -((touch.clientY - rect.top) / rect.height) * 2 + 1;
+        if (dx < 12 && dy < 12) {
+          const rect = container.getBoundingClientRect();
+          const x = ((touch.clientX - rect.left) / rect.width) * 2 - 1;
+          const y = -((touch.clientY - rect.top) / rect.height) * 2 + 1;
 
-        const raycaster = new THREE.Raycaster();
-        raycaster.setFromCamera(new THREE.Vector2(x, y), cameraRef.current);
+          const raycaster = new THREE.Raycaster();
+          raycaster.setFromCamera(new THREE.Vector2(x, y), cameraRef.current);
 
-        const spheres = Array.from(sphereMeshesRef.current.values());
-        const intersects = raycaster.intersectObjects(spheres, false);
+          const spheres = Array.from(sphereMeshesRef.current.values());
+          const intersects = raycaster.intersectObjects(spheres, false);
 
-        if (intersects.length > 0) {
-          const id = intersects[0].object.userData.id as ChamberPointId;
-          onSelectPoint(id);
+          if (intersects.length > 0) {
+            const id = intersects[0].object.userData.id as ChamberPointId;
+            onSelectPoint(id);
+          }
         }
       }
     }
 
-    isDraggingRef.current = false;
+    if (e.touches.length === 0) {
+      isDraggingRef.current = false;
+      previousPinchAngleRef.current = null;
+    }
+  };
+
+  // Quick axis rotation buttons around the object's local X, Y, Z axes
+  const rotateAxis = (axis: 'x' | 'y' | 'z', angle: number = Math.PI / 4) => {
+    angularVelocityRef.current = { x: 0, y: 0, z: 0 };
+    const axisVec = axis === 'x' ? _axisX : axis === 'y' ? _axisY : _axisZ;
+    _deltaQuat.setFromAxisAngle(axisVec, angle);
+    targetQuaternionRef.current.multiply(_deltaQuat).normalize();
+    syncAxisSlidersFromQuat();
   };
 
   // Reset orientation
   const resetOrientation = () => {
-    if (rotationGroupRef.current) {
-      rotationGroupRef.current.rotation.set(0, -0.28, 0);
-    }
+    angularVelocityRef.current = { x: 0, y: 0, z: 0 };
+    objectEulerRef.current.copy(INITIAL_EULER);
+    targetQuaternionRef.current.copy(INITIAL_QUATERNION);
+    syncAxisSlidersFromQuat();
   };
 
   // Stats calculation for display
@@ -792,7 +973,7 @@ export const ChamberCube3D: React.FC<ChamberCube3DProps> = ({
   ).length;
 
   const activeHoverPointData = hoveredPoint
-    ? CHAMBER_POINTS_CONFIG.find((p) => p.id === hoveredPoint)
+    ? pointsData.find((p) => p.id === hoveredPoint)
     : null;
 
   return (
@@ -811,7 +992,37 @@ export const ChamberCube3D: React.FC<ChamberCube3DProps> = ({
           </span>
         </div>
 
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex items-center gap-1.5 shrink-0 flex-wrap">
+          <div
+            className="flex items-center rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 overflow-hidden"
+            title="X, Y, Z o'qlari bo'ylab 45° aylantirish (yoki Shift / O'ng tugma bilan Z o'qi bo'ylab burish)"
+          >
+            <button
+              type="button"
+              onClick={() => rotateAxis('x')}
+              title="X o'qi bo'ylab aylantirish"
+              className="px-2 py-1 text-[11px] font-bold font-mono text-rose-600 dark:text-rose-400 hover:bg-slate-200/70 dark:hover:bg-slate-700 transition cursor-pointer flex items-center gap-0.5"
+            >
+              <RotateCw className="w-3 h-3" />X
+            </button>
+            <button
+              type="button"
+              onClick={() => rotateAxis('y')}
+              title="Y o'qi bo'ylab aylantirish"
+              className="px-2 py-1 text-[11px] font-bold font-mono text-emerald-600 dark:text-emerald-400 border-l border-slate-200 dark:border-slate-700 hover:bg-slate-200/70 dark:hover:bg-slate-700 transition cursor-pointer flex items-center gap-0.5"
+            >
+              <RotateCw className="w-3 h-3" />Y
+            </button>
+            <button
+              type="button"
+              onClick={() => rotateAxis('z')}
+              title="Z o'qi bo'ylab aylantirish"
+              className="px-2 py-1 text-[11px] font-bold font-mono text-blue-600 dark:text-blue-400 border-l border-slate-200 dark:border-slate-700 hover:bg-slate-200/70 dark:hover:bg-slate-700 transition cursor-pointer flex items-center gap-0.5"
+            >
+              <RotateCw className="w-3 h-3" />Z
+            </button>
+          </div>
+
           <button
             type="button"
             onClick={() => setIsDoorOpen((prev) => !prev)}
@@ -848,6 +1059,7 @@ export const ChamberCube3D: React.FC<ChamberCube3DProps> = ({
         onMouseDown={handleMouseDown}
         onMouseMove={handleMouseMove}
         onMouseUp={handleMouseUp}
+        onContextMenu={(e) => e.preventDefault()}
         onMouseLeave={() => {
           isDraggingRef.current = false;
         }}
@@ -856,6 +1068,7 @@ export const ChamberCube3D: React.FC<ChamberCube3DProps> = ({
         onTouchEnd={handleTouchEnd}
         onTouchCancel={() => {
           isDraggingRef.current = false;
+          previousPinchAngleRef.current = null;
         }}
         style={{ touchAction: 'none' }}
         className="w-full h-[380px] sm:h-[420px] bg-white dark:bg-slate-900 cursor-grab active:cursor-grabbing relative select-none touch-none transition-colors"
@@ -863,7 +1076,7 @@ export const ChamberCube3D: React.FC<ChamberCube3DProps> = ({
 
       {/* Floating Hover Tooltip */}
       {activeHoverPointData && (
-        <div className="absolute top-14 left-4 z-20 pointer-events-none bg-white/95 dark:bg-slate-800/95 border border-slate-200 dark:border-slate-700 rounded-xl px-3.5 py-2 shadow-lg max-w-xs transition-all backdrop-blur-xs">
+        <div className="absolute top-14 left-4 z-20 pointer-events-none bg-white/95 dark:bg-slate-800/95 border border-slate-200 dark:border-slate-700 rounded-xl px-3.5 py-2 shadow-lg max-w-xs transition-all">
           <div className="flex items-center space-x-2">
             <span
               className={`w-2.5 h-2.5 rounded-full ${
@@ -889,6 +1102,57 @@ export const ChamberCube3D: React.FC<ChamberCube3DProps> = ({
         </div>
       )}
 
+      {/* X, Y, Z Object Axis Sliders */}
+      <div className="px-4 py-2 bg-slate-50/80 dark:bg-slate-950/50 border-t border-slate-200 dark:border-slate-800 grid grid-cols-1 sm:grid-cols-3 gap-2.5 sm:gap-4 items-center">
+        <label className="flex items-center gap-2 text-xs font-medium text-slate-700 dark:text-slate-300">
+          <span className="font-mono font-bold text-rose-600 dark:text-rose-400 w-8 shrink-0">X:</span>
+          <input
+            ref={sliderXRef}
+            type="range"
+            min={-180}
+            max={180}
+            defaultValue={0}
+            onChange={(e) => handleAxisSliderChange('x', Number(e.target.value))}
+            className="w-full h-1.5 accent-rose-600 cursor-pointer"
+          />
+          <span ref={labelXRef} className="font-mono text-[11px] w-10 text-right text-slate-500 dark:text-slate-400 shrink-0">
+            0°
+          </span>
+        </label>
+
+        <label className="flex items-center gap-2 text-xs font-medium text-slate-700 dark:text-slate-300">
+          <span className="font-mono font-bold text-emerald-600 dark:text-emerald-400 w-8 shrink-0">Y:</span>
+          <input
+            ref={sliderYRef}
+            type="range"
+            min={-180}
+            max={180}
+            defaultValue={Math.round(THREE.MathUtils.radToDeg(INITIAL_EULER.y))}
+            onChange={(e) => handleAxisSliderChange('y', Number(e.target.value))}
+            className="w-full h-1.5 accent-emerald-600 cursor-pointer"
+          />
+          <span ref={labelYRef} className="font-mono text-[11px] w-10 text-right text-slate-500 dark:text-slate-400 shrink-0">
+            {Math.round(THREE.MathUtils.radToDeg(INITIAL_EULER.y))}°
+          </span>
+        </label>
+
+        <label className="flex items-center gap-2 text-xs font-medium text-slate-700 dark:text-slate-300">
+          <span className="font-mono font-bold text-blue-600 dark:text-blue-400 w-8 shrink-0">Z:</span>
+          <input
+            ref={sliderZRef}
+            type="range"
+            min={-180}
+            max={180}
+            defaultValue={0}
+            onChange={(e) => handleAxisSliderChange('z', Number(e.target.value))}
+            className="w-full h-1.5 accent-blue-600 cursor-pointer"
+          />
+          <span ref={labelZRef} className="font-mono text-[11px] w-10 text-right text-slate-500 dark:text-slate-400 shrink-0">
+            0°
+          </span>
+        </label>
+      </div>
+
       {/* Bottom helper & 9-Points quick buttons */}
       <div className="p-3 bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 z-10 flex flex-wrap items-center justify-between gap-2 transition-colors">
         <div className="flex items-center space-x-2 text-xs text-slate-600 dark:text-slate-300">
@@ -905,7 +1169,7 @@ export const ChamberCube3D: React.FC<ChamberCube3DProps> = ({
 
         {/* Quick point select chips */}
         <div className="flex items-center gap-1 overflow-x-auto py-0.5 max-w-full">
-          {CHAMBER_POINTS_CONFIG.map((pt) => {
+          {pointsData.map((pt) => {
             const entered = isPointEntered(pt.id);
             const isSelected = selectedPointId === pt.id;
             return (

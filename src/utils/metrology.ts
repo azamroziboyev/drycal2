@@ -73,16 +73,9 @@ export function formatScientific(
 }
 
 /**
- * 9 Points definition for Drying Oven chamber (DIN EN 60068-3-5 / KU-10-2025)
+ * 9 Points definition for Drying Oven chamber (DKD-R 5-7 / IEC 60068-3-5)
  */
-export const CHAMBER_POINTS_CONFIG: {
-  id: ChamberPointId;
-  nameUz: string;
-  nameRu: string;
-  positionDesc: string;
-  coord: [number, number, number];
-  isCenter: boolean;
-}[] = [
+export const CHAMBER_POINTS_9 = [
   { id: 'N1', nameUz: 'N1 (Yuqori-Chap-Old)', nameRu: 'N1 (Верх-Лево-Перед)', positionDesc: 'Yuqori old chap burchak', coord: [-1, 1, 1], isCenter: false },
   { id: 'N2', nameUz: 'N2 (Yuqori-O‘ng-Old)', nameRu: 'N2 (Верх-Право-Перед)', positionDesc: 'Yuqori old o‘ng burchak', coord: [1, 1, 1], isCenter: false },
   { id: 'N3', nameUz: 'N3 (Yuqori-O‘ng-Orqa)', nameRu: 'N3 (Верх-Право-Зад)', positionDesc: 'Yuqori orqa o‘ng burchak', coord: [1, 1, -1], isCenter: false },
@@ -94,11 +87,95 @@ export const CHAMBER_POINTS_CONFIG: {
   { id: 'N9', nameUz: 'N9 (Past-Chap-Orqa)', nameRu: 'N9 (Низ-Лево-Зад)', positionDesc: 'Pastki orqa chap burchak', coord: [-1, -1, -1], isCenter: false },
 ];
 
+export const CHAMBER_POINTS_15 = [
+  { id: 'TP1', nameUz: 'TP1 (Yuqori-Chap-Old)', nameRu: 'TP1 (Верх-Лево-Перед)', positionDesc: 'Yuqori qavat old chap burchak', coord: [-1, 1, 1], isCenter: false },
+  { id: 'TP2', nameUz: 'TP2 (Yuqori-O‘ng-Old)', nameRu: 'TP2 (Верх-Право-Перед)', positionDesc: 'Yuqori qavat old o‘ng burchak', coord: [1, 1, 1], isCenter: false },
+  { id: 'TP3', nameUz: 'TP3 (Yuqori-O‘ng-Orqa)', nameRu: 'TP3 (Верх-Право-Зад)', positionDesc: 'Yuqori qavat orqa o‘ng burchak', coord: [1, 1, -1], isCenter: false },
+  { id: 'TP4', nameUz: 'TP4 (Yuqori-Chap-Orqa)', nameRu: 'TP4 (Верх-Лево-Зад)', positionDesc: 'Yuqori qavat orqa chap burchak', coord: [-1, 1, -1], isCenter: false },
+  { id: 'TP5', nameUz: 'TP5 (Yuqori-Markaz)', nameRu: 'TP5 (Верх-Центр)', positionDesc: 'Yuqori qavat markazi', coord: [0, 1, 0], isCenter: false },
+  
+  { id: 'MP1', nameUz: 'MP1 (O‘rta-Chap-Old)', nameRu: 'MP1 (Сред-Лево-Перед)', positionDesc: 'O‘rta qavat old chap', coord: [-1, 0, 1], isCenter: false },
+  { id: 'MP2', nameUz: 'MP2 (O‘rta-O‘ng-Old)', nameRu: 'MP2 (Сред-Право-Перед)', positionDesc: 'O‘rta qavat old o‘ng', coord: [1, 0, 1], isCenter: false },
+  { id: 'MP3', nameUz: 'MP3 (O‘rta-O‘ng-Orqa)', nameRu: 'MP3 (Сред-Право-Зад)', positionDesc: 'O‘rta qavat orqa o‘ng', coord: [1, 0, -1], isCenter: false },
+  { id: 'MP4', nameUz: 'MP4 (O‘rta-Chap-Orqa)', nameRu: 'MP4 (Сред-Лево-Зад)', positionDesc: 'O‘rta qavat orqa chap', coord: [-1, 0, -1], isCenter: false },
+  { id: 'MP5', nameUz: 'MP5 (Markaz / T_ref)', nameRu: 'MP5 (Центр / T_ref)', positionDesc: 'Kamera geometrik markazi (Etalon nuqta)', coord: [0, 0, 0], isCenter: true },
+
+  { id: 'BP1', nameUz: 'BP1 (Past-Chap-Old)', nameRu: 'BP1 (Низ-Лево-Перед)', positionDesc: 'Pastki qavat old chap burchak', coord: [-1, -1, 1], isCenter: false },
+  { id: 'BP2', nameUz: 'BP2 (Past-O‘ng-Old)', nameRu: 'BP2 (Низ-Право-Перед)', positionDesc: 'Pastki qavat old o‘ng burchak', coord: [1, -1, 1], isCenter: false },
+  { id: 'BP3', nameUz: 'BP3 (Past-O‘ng-Orqa)', nameRu: 'BP3 (Низ-Право-Зад)', positionDesc: 'Pastki qavat orqa o‘ng burchak', coord: [1, -1, -1], isCenter: false },
+  { id: 'BP4', nameUz: 'BP4 (Past-Chap-Orqa)', nameRu: 'BP4 (Низ-Лево-Зад)', positionDesc: 'Pastki qavat orqa chap burchak', coord: [-1, -1, -1], isCenter: false },
+  { id: 'BP5', nameUz: 'BP5 (Past-Markaz)', nameRu: 'BP5 (Низ-Центр)', positionDesc: 'Pastki qavat markazi', coord: [0, -1, 0], isCenter: false },
+];
+
+export const CHAMBER_POINTS_27 = (() => {
+  const points: any[] = [];
+  
+  // Top plane (y = 1)
+  let idx = 1;
+  for (const z of [1, 0, -1]) {
+    for (const x of [-1, 0, 1]) {
+      points.push({
+        id: `TN${idx}`,
+        nameUz: `TN${idx} (Yuqori x:${x} z:${z})`,
+        nameRu: `TN${idx} (Верх x:${x} z:${z})`,
+        positionDesc: `Yuqori tekislik (${x === -1 ? 'Chap' : x === 1 ? 'O‘ng' : 'Markaz'}, ${z === 1 ? 'Old' : z === -1 ? 'Orqa' : 'Markaz'})`,
+        coord: [x, 1, z],
+        isCenter: false
+      });
+      idx++;
+    }
+  }
+
+  // Middle plane (y = 0)
+  idx = 1;
+  for (const z of [1, 0, -1]) {
+    for (const x of [-1, 0, 1]) {
+      const isCenterPt = x === 0 && z === 0;
+      points.push({
+        id: isCenterPt ? 'MN5' : `MN${idx}`,
+        nameUz: isCenterPt ? 'MN5 (Markaz / T_ref)' : `MN${idx} (O‘rta x:${x} z:${z})`,
+        nameRu: isCenterPt ? 'MN5 (Центр / T_ref)' : `MN${idx} (Сред x:${x} z:${z})`,
+        positionDesc: isCenterPt ? 'Kamera geometrik markazi (Etalon nuqta)' : `O‘rta tekislik (${x === -1 ? 'Chap' : x === 1 ? 'O‘ng' : 'Markaz'}, ${z === 1 ? 'Old' : z === -1 ? 'Orqa' : 'Markaz'})`,
+        coord: [x, 0, z],
+        isCenter: isCenterPt
+      });
+      idx++;
+    }
+  }
+
+  // Bottom plane (y = -1)
+  idx = 1;
+  for (const z of [1, 0, -1]) {
+    for (const x of [-1, 0, 1]) {
+      points.push({
+        id: `BN${idx}`,
+        nameUz: `BN${idx} (Past x:${x} z:${z})`,
+        nameRu: `BN${idx} (Низ x:${x} z:${z})`,
+        positionDesc: `Pastki tekislik (${x === -1 ? 'Chap' : x === 1 ? 'O‘ng' : 'Markaz'}, ${z === 1 ? 'Old' : z === -1 ? 'Orqa' : 'Markaz'})`,
+        coord: [x, -1, z],
+        isCenter: false
+      });
+      idx++;
+    }
+  }
+
+  return points;
+})();
+
+export const CHAMBER_POINTS_CONFIG = CHAMBER_POINTS_9;
+
+export function getPointsConfigForScheme(scheme: '9' | '15' | '27') {
+  if (scheme === '15') return CHAMBER_POINTS_15;
+  if (scheme === '27') return CHAMBER_POINTS_27;
+  return CHAMBER_POINTS_9;
+}
+
 /**
- * Creates completely empty points structure
+ * Creates completely empty points structure for given scheme
  */
-export function createEmptyChamberPoints(): ChamberPointData[] {
-  return CHAMBER_POINTS_CONFIG.map(cfg => ({
+export function createEmptyChamberPoints(scheme: '9' | '15' | '27' = '9'): ChamberPointData[] {
+  const config = getPointsConfigForScheme(scheme);
+  return config.map(cfg => ({
     ...cfg,
     rows: Array.from({ length: 10 }, (_, i) => ({
       index: i + 1,
